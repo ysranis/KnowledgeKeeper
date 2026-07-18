@@ -15,8 +15,8 @@ def append_log_entry(repo_path: str, concept: OKFConcept, action: str) -> None:
         f"- **Path:** `{concept.path}`\n"
         f"- **Type:** {concept.type}\n"
         f"- **Domain:** {concept.domain}\n"
-        f"- **Approved by:** {concept.approved_by}\n"
-        f"- **Commit:** `{concept.git_commit}`\n\n"
+        f"- **Approved by:** {concept.approved_by or '—'}\n"
+        f"- **Commit:** `{concept.git_commit or 'pending'}`\n\n"
     )
     with open(log_path, "a") as f:
         f.write(entry)
