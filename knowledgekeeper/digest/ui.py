@@ -140,25 +140,25 @@ def main():
                 from knowledgekeeper.okf.log_writer import append_log_entry
                 from knowledgekeeper.okf.index_builder import rebuild_index
                 gm = GitManager(config.repo_path)
-                # build lookup of approved concepts before merge
                 proposal_map = {p: c for p, c in proposals}
                 commit_hash = gm.merge_approved_to_main(approved_paths, reviewer=config.reviewer_name)
-                # C3: write log.md entry for each approved proposal, then commit
+                # Write log entries and rebuild index on main
                 for rel_path in approved_paths:
                     concept = proposal_map.get(rel_path)
                     if concept:
                         concept.git_commit = commit_hash
                         concept.approved_by = config.reviewer_name
                         append_log_entry(config.repo_path, concept, concept.proposal_type)
-                # commit log.md to main
-                import git as gitlib
-                repo = gitlib.Repo(str(config.repo_path))
-                log_rel = "okf/log.md"
-                log_full = Path(config.repo_path) / log_rel
-                if log_full.exists():
-                    repo.index.add([log_rel])
-                    repo.index.commit(f"chore(log): update log.md after approval {commit_hash}")
                 rebuild_index(config.repo_path, gm)
+                # Commit log.md + index files to main
+                to_commit = []
+                log_full = Path(config.repo_path) / "okf" / "log.md"
+                if log_full.exists():
+                    to_commit.append("okf/log.md")
+                for f in (Path(config.repo_path) / "okf").rglob("index.md"):
+                    to_commit.append(str(f.relative_to(Path(config.repo_path))))
+                if to_commit:
+                    gm.commit_to_main(to_commit, f"chore: update log and index after approval {commit_hash}")
                 st.success(f"Committed {len(approved_paths)} proposal(s) — `{commit_hash}`")
                 st.session_state["approved_paths"] = []
                 st.session_state["last_commit"] = commit_hash

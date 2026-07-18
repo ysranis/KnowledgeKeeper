@@ -25,31 +25,14 @@ def test_merge_approved_to_main(tmp_path):
     assert "Body" in content
 
 def test_revert_commit(tmp_path):
-    import git as gitpython
     gm = GitManager(str(tmp_path))
-    repo = gitpython.Repo.init(str(tmp_path))
-    # Create master/main with initial commit
-    (tmp_path / ".gitkeep").touch()
-    repo.index.add([".gitkeep"])
-    repo.index.commit("chore: init repo")
-    # Create staging branch and write a file
-    repo.create_head("kk-staging")
-    repo.heads["kk-staging"].checkout()
-    (tmp_path / "okf" / "test").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "okf" / "test" / "revert.md").write_text("---\ntype: concept\n---\nOriginal\n")
-    repo.index.add(["okf/test/revert.md"])
-    repo.index.commit("stage: okf/test/revert.md")
-    # Now merge to master
-    repo.heads["master"].checkout()
+    gm.ensure_repo()  # creates main branch via ensure_repo
+    gm.ensure_staging_branch()
+    gm.write_to_staging("okf/test/revert.md", "---\ntype: concept\n---\nOriginal\n")
     gm.merge_approved_to_main(["okf/test/revert.md"], reviewer="test.user")
-    # Verify file exists on master
     content_before = gm.read_file_main("okf/test/revert.md")
     assert "Original" in content_before
-    # Get the commit SHA to revert
-    full_sha = repo.heads["master"].commit.hexsha
-    # Revert the commit
-    repo.heads["master"].checkout()
+    full_sha = gm.repo.heads["main"].commit.hexsha
     gm.revert_commit(full_sha)
-    # Verify a revert commit was created
-    revert_msg = repo.heads["master"].commit.message
+    revert_msg = gm.repo.heads["main"].commit.message
     assert "Revert" in revert_msg
