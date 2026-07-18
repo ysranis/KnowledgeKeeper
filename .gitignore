@@ -12,3 +12,8 @@ build/
 .DS_Store
 .vscode/
 .idea/
+
+# Development docs — not for public repo
+docs/
+*.docx
+KnowledgeKeeper_PRD_Critique.md
