@@ -1106,6 +1106,87 @@ The rest — triage, signal detection, reconciliation, compilation — handles i
 
 ---
 
+## 16. Connector Adapter Pattern & Setup UX
+
+### 16.1 Architecture Decision — Connector Adapter Pattern
+
+All data sources (Slack, Notion, Jira, future connectors) implement a common adapter interface. Every connector must produce `list[RawItem]` — and once data is a `RawItem`, the downstream pipeline is source-agnostic.
+
+```
+Connector Adapters           Common Interface      Pipeline (source-agnostic)
+─────────────────            ────────────────      ──────────────────────────
+SlackConnector  ──┐
+NotionConnector ──┼──► list[RawItem] ──► triage() ──► detect_signals() ──► reconcile() ──► …
+JiraConnector   ──┘
+LinearConnector ──┘   (future)
+(future)
+```
+
+**`RawItem`** (`connectors/base.py`) is the universal contract:
+
+```python
+@dataclass
+class RawItem:
+    id: str           # globally unique per source
+    platform: str     # "slack" | "notion" | "jira"
+    channel: str      # channel name, database ID, or project key
+    author: str       # display name
+    text: str         # full message/page text
+    url: str          # permalink back to source
+    timestamp: datetime
+```
+
+**`ConnectorBase`** is an ABC that enforces this contract. Any new connector must implement `pull(config, since) -> list[RawItem]`. Adding a connector requires: one new file in `connectors/`, one entry in `runner.py`, and UI fields in the Settings tab.
+
+### 16.2 Architecture Decision — Rejected: Slack/Notion MCP as Data Sources
+
+Evaluated: routing data ingestion through the official Slack MCP server and Notion MCP server rather than calling their REST APIs directly.
+
+**Rejected for the following reasons:**
+
+| Concern | Detail |
+|---|---|
+| Same credentials required | MCP servers still need `xoxb-` and `secret_` tokens — no reduction in setup friction |
+| Wrong abstraction | MCP is an LLM-to-tool protocol, not an app-to-app integration layer |
+| New infrastructure dependency | KnowledgeKeeper would need to run as an MCP client — spawning processes, managing IPC over stdio — for no benefit |
+| Latency | Every pull becomes a process round-trip instead of a direct HTTP call |
+| Testability | Direct API connectors are easy to mock; MCP client calls are not |
+
+**Decision:** Keep direct REST API connectors. They are already correct, fast, testable, and easy to extend.
+
+### 16.3 Setup UX Improvement Plan
+
+**Problem:** The original `knowledgekeeper init` prompt for tokens without explaining how to obtain them — a form with no labels. Non-technical users had no path forward.
+
+**Solution — Phase 1: Enhanced CLI wizard (`knowledgekeeper init`)**
+
+- Inline step-by-step instructions before each token prompt with direct URLs
+- Live token validation immediately after pasting (Slack `auth_test()`, Notion `users.me()`)
+- Accepts full Notion database URLs — extracts the 32-char ID automatically via regex
+- Groups prompts into labelled steps (1–6) with clear purpose and skip options
+- Bootstraps the wiki repo automatically including OKF directory structure
+
+**Solution — Phase 2: Streamlit Settings tab**
+
+- Third tab in the digest UI: **Settings**
+- If no config exists, Settings tab is shown immediately (first-run onboarding)
+- Form fields grouped by connector: Slack, Notion, AI Model, Review Settings
+- "Test Connection" buttons for Slack and Notion — validates credentials inline
+- On save: writes `config.yaml` and bootstraps wiki repo automatically
+- Makes setup fully mouse-driven — no terminal required
+
+**Solution — Future (Phase 3): OAuth web flow**
+
+- "Connect Slack" button → browser OAuth dance → token captured automatically
+- Eliminates the "go to api.slack.com and create an app" step entirely
+- Priority after v1 launch if setup friction is identified as a retention barrier
+
+### 16.4 Where to Configure Connectors
+
+Users configure which connectors are active from the **Streamlit Settings tab**. Each active connector shows its own credential fields. Adding a new connector to the codebase automatically surfaces its configuration section in the UI — no changes needed to the pipeline or UI structure.
+
+---
+
 ## Appendix A — Sample OKF Files
 
 ### Root `index.md`

@@ -27,9 +27,9 @@ async def test_detect_signals_returns_signals():
     items = [_item(1, "We decided to deprecate /v1/auth by end of Q3.")]
 
     mock_result = MagicMock()
-    mock_result.data = [{"item_id": "1", "signal_type": "decision",
-                         "confidence": 0.95, "summary": "Deprecate /v1/auth by Q3",
-                         "entities": ["v1/auth"]}]
+    mock_result.output = [{"item_id": "1", "signal_type": "decision",
+                           "confidence": 0.95, "summary": "Deprecate /v1/auth by Q3",
+                           "entities": ["v1/auth"]}]
 
     with patch("knowledgekeeper.pipeline.llm.Agent") as mock_agent_cls:
         mock_agent = MagicMock()

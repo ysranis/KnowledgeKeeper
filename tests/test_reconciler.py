@@ -27,7 +27,7 @@ async def test_reconcile_returns_update_proposal():
     existing = [_concept()]
     cfg = Config(repo_path="/tmp", slack_token="", notion_token="")
     mock_result = MagicMock()
-    mock_result.data = {
+    mock_result.output = {
         "proposal_type": "UPDATE",
         "concept_title": "Auth API v1",
         "concept_domain": "architecture",
