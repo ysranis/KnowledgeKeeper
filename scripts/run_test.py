@@ -5,10 +5,10 @@ Run this script to exercise the full pipeline with synthetic data.
 No real Slack or Notion credentials required.
 
 Usage:
-  python scripts/run_test.py
+  python3 scripts/run_test.py
 
 Prerequisites:
-  pip install -e .               (install the package)
+  pip3 install -e .              (install the package)
   ollama pull qwen3:4b           (if using Ollama)
   export ANTHROPIC_API_KEY=...   (if using Anthropic Claude)
 """
@@ -311,13 +311,13 @@ Next steps:
        streamlit run knowledgekeeper/digest/ui.py --server.port 8080
 
   2. Run the MCP server (for Claude Code / Cursor / Windsurf):
-       python -m knowledgekeeper.mcp.server
+       python3 -m knowledgekeeper.mcp.server
 
   3. Add this to your Claude Code MCP config (~/.claude/claude_desktop_config.json):
        {{
          "mcpServers": {{
            "knowledgekeeper": {{
-             "command": "python",
+             "command": "python3",
              "args": ["-m", "knowledgekeeper.mcp.server"]
            }}
          }}

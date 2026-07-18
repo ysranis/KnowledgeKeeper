@@ -31,7 +31,22 @@ async def detect_signals(batch: list[RawItem], config: Config) -> list[Signal]:
     )
     result = await agent.run(user_content)
     try:
-        raw = result.data if isinstance(result.data, list) else json.loads(result.data)
+        if isinstance(result.output, list):
+            raw = result.output
+        else:
+            text = str(result.output)
+            # Strip <think>...</think> blocks (qwen3 thinking models)
+            import re
+            text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
+            # Extract JSON array from markdown code fences if present
+            m = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", text, re.DOTALL)
+            if m:
+                text = m.group(1)
+            else:
+                # Find first [...] block
+                m = re.search(r"\[.*\]", text, re.DOTALL)
+                text = m.group(0) if m else text
+            raw = json.loads(text)
     except Exception:
         return []
     signals = []

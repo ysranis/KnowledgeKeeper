@@ -2472,6 +2472,143 @@ git tag v0.1.0
 
 ---
 
+---
+
+### Task 14: Enhanced CLI Setup Wizard
+
+**Files:**
+- Modify: `knowledgekeeper/cli.py`
+
+**Context:** The original `init` command prompted for values with no guidance on how to obtain them. This task rewrites it to be a guided, non-technical onboarding experience with inline help and live validation.
+
+**Interfaces:**
+- Consumes: `Config`, `save_config` from `config.py`; `GitManager` from `git_ops/manager.py`; `rebuild_index` from `okf/index_builder.py`
+- Produces: Enhanced `init` command; new `_extract_notion_db_id(raw: str) -> str` helper
+
+- [ ] **Step 1: Add `_extract_notion_db_id` helper**
+
+```python
+import re
+
+def _extract_notion_db_id(raw: str) -> str:
+    """Extract and normalise a Notion database ID from a URL or raw ID string."""
+    clean = raw.strip().replace("-", "")
+    m = re.search(r"([0-9a-f]{32})", clean, re.IGNORECASE)
+    if m:
+        c = m.group(1).lower()
+        return f"{c[0:8]}-{c[8:12]}-{c[12:16]}-{c[16:20]}-{c[20:32]}"
+    return raw.strip()
+```
+
+- [ ] **Step 2: Rewrite `init` command with 6 labelled steps**
+
+Each step prints inline instructions + URL before prompting. Steps:
+1. Wiki repo path (with default)
+2. Slack token → live `auth_test()` validation after paste
+3. Notion token → live `users.me()` validation after paste
+4. Notion database URLs (accepts full URL, extracts ID automatically)
+5. AI model choice (ollama/anthropic) with model-specific follow-up
+6. Reviewer name + optional Slack DM notifications
+
+- [ ] **Step 3: Update bootstrap logic in `init`**
+
+Bootstrap sequence (after saving config):
+```python
+gm = GitManager(cfg.repo_path)
+gm.ensure_repo()
+okf = Path(cfg.repo_path) / "okf"
+okf.mkdir(exist_ok=True)
+(Path(cfg.repo_path) / ".kk").mkdir(exist_ok=True)
+if not (okf / "index.md").exists():
+    (okf / "index.md").write_text("# Knowledge Map\n\n_Empty — no concepts yet._\n")
+if not (okf / "log.md").exists():
+    (okf / "log.md").write_text("# Change Log\n\n")
+try:
+    gm.repo.index.add(["okf/index.md", "okf/log.md"])
+    gm.repo.index.commit("chore: init OKF bundle")
+except Exception:
+    pass  # already committed on re-run
+rebuild_index(cfg.repo_path, gm)
+```
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add knowledgekeeper/cli.py
+git commit -m "feat(cli): guided setup wizard with inline help and live token validation"
+```
+
+---
+
+### Task 15: Streamlit Settings Tab
+
+**Files:**
+- Modify: `knowledgekeeper/digest/ui.py`
+
+**Context:** The Streamlit digest UI had no settings panel. Non-technical users had no path to configure the app without using the terminal. This task adds a Settings tab that handles both first-run setup and credential updates, and is the canonical place to configure connectors.
+
+**Interfaces:**
+- Consumes: `Config`, `save_config`, `DEFAULT_CONFIG_PATH` from `config.py`; `GitManager`; `rebuild_index`; Slack `WebClient`; Notion `Client`
+- Produces: `_extract_notion_db_id(raw: str) -> str` helper; `_settings_panel(config=None)` function; updated `main()` with three tabs
+
+- [ ] **Step 1: Add `_extract_notion_db_id` helper to ui.py**
+
+```python
+import re
+
+def _extract_notion_db_id(raw: str) -> str:
+    clean = raw.strip().replace("-", "")
+    m = re.search(r"([0-9a-f]{32})", clean, re.IGNORECASE)
+    if m:
+        c = m.group(1).lower()
+        return f"{c[0:8]}-{c[8:12]}-{c[12:16]}-{c[16:20]}-{c[20:32]}"
+    return raw.strip()
+```
+
+- [ ] **Step 2: Add `_settings_panel(config=None)` function**
+
+Sections (each in an `st.expander`, expanded when no config exists):
+- **Wiki Repository** — repo_path text input
+- **Slack Connector** — token (password), channels, "Test Slack Connection" button
+- **Notion Connector** — token (password), DB URLs, "Test Notion Connection" button
+- **AI Model** — selectbox ollama/anthropic, model name, optional API key
+- **Review Settings** — reviewer_name, optional Slack DM channel + token
+
+Save button:
+- Calls `save_config(new_cfg)`
+- Bootstraps repo (same sequence as Task 14 Step 3)
+- Shows `st.success(...)` with next steps
+
+- [ ] **Step 3: Update `main()` — handle missing config + three tabs**
+
+```python
+config = None
+config_error = None
+try:
+    config = _load_config()
+except Exception as e:
+    config_error = str(e)
+
+if config_error:
+    st.warning("No configuration found. Complete the setup below to get started.")
+    _settings_panel()
+    return
+
+tab_review, tab_status, tab_settings = st.tabs(["Proposals", "Status & Undo", "Settings"])
+# ... existing tab_review and tab_status content unchanged ...
+with tab_settings:
+    _settings_panel(config)
+```
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add knowledgekeeper/digest/ui.py
+git commit -m "feat(ui): add Settings tab for connector setup and credential management"
+```
+
+---
+
 ## Self-Review Against PRD
 
 **Spec coverage check:**
@@ -2506,6 +2643,10 @@ git tag v0.1.0
 | CLI init wizard | Task 3 (cli.py) |
 | CLI start scheduler | Task 3 (cli.py) + Task 11 |
 | CLI status | Task 3 (cli.py) |
+| Guided CLI wizard with inline help + live validation | Task 14 (cli.py enhanced init) |
+| Streamlit Settings tab + first-run onboarding | Task 15 (ui.py Settings tab) |
+| Connector adapter pattern (RawItem common interface) | PRD §16.1 — implemented in Tasks 4-5 |
+| Notion database URL → ID extraction | Task 14 + Task 15 (_extract_notion_db_id) |
 
 **Placeholder scan:** No TBD or TODO found.
 

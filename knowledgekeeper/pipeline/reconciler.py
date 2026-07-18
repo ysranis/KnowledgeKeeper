@@ -42,7 +42,15 @@ async def reconcile(signal: Signal, existing: list[OKFConcept], config: Config) 
     )
     result = await agent.run(user_content)
     try:
-        data = result.data if isinstance(result.data, dict) else json.loads(result.data)
+        raw_out = result.output
+        if isinstance(raw_out, dict):
+            data = raw_out
+        else:
+            import re
+            text = re.sub(r"<think>.*?</think>", "", str(raw_out), flags=re.DOTALL).strip()
+            m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+            text = m.group(1) if m else text
+            data = json.loads(text)
     except Exception:
         data = {}
     proposal_type: ProposalType = data.get("proposal_type", "NEW")

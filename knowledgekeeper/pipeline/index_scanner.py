@@ -44,7 +44,7 @@ def load_existing_concepts(git: GitManager) -> list[OKFConcept]:
     # Resolve the main branch commit; fall back to HEAD when main does not yet exist.
     try:
         commit = repo.heads["main"].commit
-    except (IndexError, KeyError):
+    except (IndexError, KeyError, ValueError):
         try:
             commit = repo.head.commit
         except Exception:
