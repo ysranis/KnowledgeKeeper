@@ -9,6 +9,6 @@ requires-python = ">=3.12"
 dependencies = []  # see requirements.txt
 
 [project.scripts]
-knowledgekeeper = "knowledgekeeper.cli:cli"
+knowledgekeeper = "knowledgekeeper.cli:app"
 knowledgekeeper-digest = "knowledgekeeper.digest.ui:main"
 knowledgekeeper-mcp = "knowledgekeeper.mcp.server:main"
