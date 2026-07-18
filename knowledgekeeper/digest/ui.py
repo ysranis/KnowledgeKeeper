@@ -11,16 +11,44 @@ def _load_config():
 def _load_staging_proposals(config):
     from knowledgekeeper.git_ops.manager import GitManager
     from knowledgekeeper.okf.schema import parse_okf_file
+    import io
     gm = GitManager(config.repo_path)
     paths = gm.list_staging_files()
     proposals = []
     for p in paths:
         if p.startswith("okf/") and p.endswith(".md") and not p.endswith("index.md") and not p.endswith("log.md"):
             try:
-                full = Path(config.repo_path) / p
-                if full.exists():
-                    concept = parse_okf_file(str(full))
-                    proposals.append((p, concept))
+                # C1: read from staging git tree, not filesystem
+                content = gm.read_file_staging(p)
+                # parse_okf_file works on a path string, so write to a temp
+                # file-like approach: replicate parse logic inline
+                import yaml as _yaml
+                if content.startswith("---"):
+                    parts = content.split("---", 2)
+                    frontmatter = _yaml.safe_load(parts[1])
+                    body = parts[2].strip() if len(parts) > 2 else ""
+                else:
+                    frontmatter, body = {}, content.strip()
+                from knowledgekeeper.okf.schema import OKFConcept
+                concept = OKFConcept(
+                    path=p,
+                    type=frontmatter.get("type", "concept"),
+                    title=frontmatter.get("title", ""),
+                    description=frontmatter.get("description", ""),
+                    domain=frontmatter.get("domain", ""),
+                    tags=frontmatter.get("tags", []),
+                    confidence=frontmatter.get("confidence", "medium"),
+                    proposal_type=frontmatter.get("proposal_type", "NEW"),
+                    source_refs=frontmatter.get("source_refs", []),
+                    approved_by=frontmatter.get("approved_by", ""),
+                    approved_at=str(frontmatter.get("approved_at", "")),
+                    git_commit=str(frontmatter.get("git_commit", "")),
+                    resource=frontmatter.get("resource", ""),
+                    supersedes=frontmatter.get("supersedes"),
+                    superseded_by=frontmatter.get("superseded_by"),
+                    body=body,
+                )
+                proposals.append((p, concept))
             except Exception:
                 pass
     return proposals
@@ -53,6 +81,7 @@ def main():
         st.error(f"Config error: {e}. Run `knowledgekeeper init` first.")
         return
 
+    # I5: create tabs FIRST so Status tab is always rendered
     tab_review, tab_status = st.tabs(["Proposals", "Status & Undo"])
 
     with tab_review:
@@ -62,8 +91,9 @@ def main():
 
         proposals = _load_staging_proposals(config)
         if not proposals:
-            st.success("No pending proposals. Wiki is up to date.")
-            return
+            # I5: use st.info + st.stop() instead of bare return, so tabs already exist
+            st.info("No pending proposals. Wiki is up to date.")
+            st.stop()
 
         # separate by lane
         auto_props = [(p, c) for p, c in proposals if c.confidence in ("high",) and c.proposal_type != "CONTRADICT"]
@@ -110,7 +140,24 @@ def main():
                 from knowledgekeeper.okf.log_writer import append_log_entry
                 from knowledgekeeper.okf.index_builder import rebuild_index
                 gm = GitManager(config.repo_path)
+                # build lookup of approved concepts before merge
+                proposal_map = {p: c for p, c in proposals}
                 commit_hash = gm.merge_approved_to_main(approved_paths, reviewer=config.reviewer_name)
+                # C3: write log.md entry for each approved proposal, then commit
+                for rel_path in approved_paths:
+                    concept = proposal_map.get(rel_path)
+                    if concept:
+                        concept.git_commit = commit_hash
+                        concept.approved_by = config.reviewer_name
+                        append_log_entry(config.repo_path, concept, concept.proposal_type)
+                # commit log.md to main
+                import git as gitlib
+                repo = gitlib.Repo(str(config.repo_path))
+                log_rel = "okf/log.md"
+                log_full = Path(config.repo_path) / log_rel
+                if log_full.exists():
+                    repo.index.add([log_rel])
+                    repo.index.commit(f"chore(log): update log.md after approval {commit_hash}")
                 rebuild_index(config.repo_path, gm)
                 st.success(f"Committed {len(approved_paths)} proposal(s) — `{commit_hash}`")
                 st.session_state["approved_paths"] = []

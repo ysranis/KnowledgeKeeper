@@ -35,7 +35,7 @@ async def test_reconcile_returns_update_proposal():
         "existing_path": "okf/architecture/auth-api-v1.md",
         "confidence": 0.9,
     }
-    with patch("knowledgekeeper.pipeline.reconciler.Agent") as mock_agent_cls:
+    with patch("knowledgekeeper.pipeline.llm.Agent") as mock_agent_cls:
         mock_agent = MagicMock()
         mock_agent_cls.return_value = mock_agent
         mock_agent.run = AsyncMock(return_value=mock_result)

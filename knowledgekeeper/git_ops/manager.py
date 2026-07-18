@@ -8,19 +8,27 @@ STAGING_BRANCH = "kk-staging"
 class GitManager:
     def __init__(self, repo_path: str):
         self._path = Path(repo_path)
+        self._repo: git.Repo | None = None
 
     @property
     def repo(self) -> git.Repo:
-        return git.Repo(str(self._path))
+        if self._repo is None:
+            self._repo = git.Repo(str(self._path))
+        return self._repo
 
     def ensure_repo(self) -> git.Repo:
         if not (self._path / ".git").exists():
             repo = git.Repo.init(str(self._path))
+            if repo.active_branch.name != "main":
+                repo.active_branch.rename("main")
             # initial commit so HEAD exists
             (self._path / ".gitkeep").touch()
             repo.index.add([".gitkeep"])
             repo.index.commit("chore: init repo")
-        return git.Repo(str(self._path))
+            self._repo = repo
+        else:
+            self._repo = git.Repo(str(self._path))
+        return self._repo
 
     def ensure_staging_branch(self) -> None:
         repo = git.Repo(str(self._path))
@@ -68,11 +76,17 @@ class GitManager:
         repo.git.revert(commit_hash, no_edit=True)
 
     def read_file_main(self, rel_path: str) -> str:
-        repo = git.Repo(str(self._path))
+        repo = self.repo
         # try main branch, fall back to HEAD
         try:
             branch = repo.heads["main"]
             blob = branch.commit.tree[rel_path]
         except (IndexError, KeyError):
             blob = repo.head.commit.tree[rel_path]
+        return blob.data_stream.read().decode()
+
+    def read_file_staging(self, rel_path: str) -> str:
+        repo = self.repo
+        branch = repo.heads[STAGING_BRANCH]
+        blob = branch.commit.tree[rel_path]
         return blob.data_stream.read().decode()
