@@ -1,10 +1,9 @@
 from __future__ import annotations
 import json
 from pydantic_ai import Agent
-from pydantic_ai.models.ollama import OllamaModel
-from pydantic_ai.models.anthropic import AnthropicModel
 from knowledgekeeper.connectors.base import RawItem
 from knowledgekeeper.pipeline.models import Signal
+from knowledgekeeper.pipeline.llm import make_agent
 from knowledgekeeper.config import Config
 
 SIGNAL_TYPES = "decision | policy | architecture | metric | risk"
@@ -21,18 +20,10 @@ metrics, or risks. Return ONLY a JSON array. Each element: {{
 If an item has no signal, omit it. If none have signals, return []."""
 
 
-def _make_agent(config: Config) -> Agent:
-    if config.model_provider == "anthropic":
-        model = AnthropicModel("claude-haiku-4-5-20251001", api_key=config.anthropic_api_key)
-    else:
-        model = OllamaModel(config.model_name)
-    return Agent(model, system_prompt=SYSTEM_PROMPT)
-
-
 async def detect_signals(batch: list[RawItem], config: Config) -> list[Signal]:
     if not batch:
         return []
-    agent = _make_agent(config)
+    agent = make_agent(config, SYSTEM_PROMPT)
     item_map = {item.id: item for item in batch}
     user_content = "\n\n".join(
         f"[{item.id}] ({item.platform}/{item.channel}) {item.author}: {item.text[:500]}"

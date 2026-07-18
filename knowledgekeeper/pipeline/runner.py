@@ -25,8 +25,8 @@ async def run_pipeline(config: Config) -> dict:
     # Stage A: Full Pull
     slack_since = store.get_last_sync("slack")
     notion_since = store.get_last_sync("notion")
-    slack_items = pull_slack(config, slack_since)
-    notion_items = pull_notion(config, notion_since)
+    slack_items = await asyncio.to_thread(pull_slack, config, slack_since)
+    notion_items = await asyncio.to_thread(pull_notion, config, notion_since)
     all_items = triage(slack_items + notion_items)
 
     # Stage B: Batch Signal Detection

@@ -31,8 +31,7 @@ async def test_detect_signals_returns_signals():
                          "confidence": 0.95, "summary": "Deprecate /v1/auth by Q3",
                          "entities": ["v1/auth"]}]
 
-    with patch("knowledgekeeper.pipeline.detector.Agent") as mock_agent_cls, \
-         patch("knowledgekeeper.pipeline.detector.OllamaModel") as mock_ollama_cls:
+    with patch("knowledgekeeper.pipeline.llm.Agent") as mock_agent_cls:
         mock_agent = MagicMock()
         mock_agent_cls.return_value = mock_agent
         mock_agent.run = AsyncMock(return_value=mock_result)

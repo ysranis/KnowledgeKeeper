@@ -1,8 +1,8 @@
 # knowledgekeeper/pipeline/reconciler.py
 from __future__ import annotations
 import json
-from pydantic_ai import Agent
 from knowledgekeeper.pipeline.models import Signal, Proposal, ProposalType, ReviewLane
+from knowledgekeeper.pipeline.llm import make_agent
 from knowledgekeeper.okf.schema import OKFConcept
 from knowledgekeeper.config import Config
 
@@ -20,19 +20,6 @@ Use UPDATE when the signal replaces existing fact. SUPPLEMENT when it adds detai
 NEW when no matching concept exists."""
 
 
-def _make_agent(config: Config) -> Agent:
-    if config.model_provider == "anthropic":
-        from pydantic_ai.models.anthropic import AnthropicModel
-        model = AnthropicModel("claude-haiku-4-5-20251001", api_key=config.anthropic_api_key)
-    else:
-        import os
-        from pydantic_ai.models.ollama import OllamaModel
-        from pydantic_ai.providers.ollama import OllamaProvider
-        base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
-        model = OllamaModel(config.model_name, provider=OllamaProvider(base_url=base_url))
-    return Agent(model, system_prompt=SYSTEM_PROMPT)
-
-
 def _assign_lane(proposal_type: ProposalType, confidence: float) -> ReviewLane:
     if proposal_type == "CONTRADICT":
         return "ATTN"
@@ -44,7 +31,7 @@ def _assign_lane(proposal_type: ProposalType, confidence: float) -> ReviewLane:
 
 
 async def reconcile(signal: Signal, existing: list[OKFConcept], config: Config) -> Proposal:
-    agent = _make_agent(config)
+    agent = make_agent(config, SYSTEM_PROMPT)
     existing_summary = "\n".join(
         f"- path={c.path} title={c.title!r} domain={c.domain}" for c in existing[:30]
     )
