@@ -9,6 +9,10 @@ class GitManager:
     def __init__(self, repo_path: str):
         self._path = Path(repo_path)
 
+    @property
+    def repo(self) -> git.Repo:
+        return git.Repo(str(self._path))
+
     def ensure_repo(self) -> git.Repo:
         if not (self._path / ".git").exists():
             repo = git.Repo.init(str(self._path))
