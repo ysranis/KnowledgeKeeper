@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "knowledgekeeper"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = []  # see requirements.txt
+
+[project.scripts]
+knowledgekeeper = "knowledgekeeper.cli:app"
+knowledgekeeper-digest = "knowledgekeeper.digest.ui:main"
+knowledgekeeper-mcp = "knowledgekeeper.mcp.server:main"

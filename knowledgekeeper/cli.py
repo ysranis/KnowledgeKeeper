@@ -9,11 +9,11 @@ DEFAULT_CONFIG = str(Path.home() / ".knowledgekeeper" / "config.yaml")
 
 
 @click.group()
-def cli():
+def app():
     """KnowledgeKeeper — Git-backed AI knowledge pipeline."""
 
 
-@cli.command()
+@app.command()
 @click.option("--config", default=DEFAULT_CONFIG, help="Config file path")
 def init(config):
     """Interactive setup wizard."""
@@ -47,7 +47,7 @@ def init(config):
     click.echo(f"OKF repo initialised at {cfg.repo_path}")
 
 
-@cli.command()
+@app.command()
 @click.option("--config", default=DEFAULT_CONFIG)
 def start(config):
     """Start the nightly pipeline scheduler."""
@@ -57,7 +57,7 @@ def start(config):
     start_scheduler(cfg)
 
 
-@cli.command()
+@app.command()
 @click.option("--config", default=DEFAULT_CONFIG)
 def status(config):
     """Show system health."""
@@ -73,4 +73,4 @@ def status(config):
 
 
 if __name__ == "__main__":
-    cli()
+    app()
